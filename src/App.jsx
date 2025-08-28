@@ -3,19 +3,26 @@ import "./App.css";
 
 function App() {
   const [username, setUsername] = useState("");
+  const [token, setToken] = useState("");
   const [userStats, setUserStats] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [showTokenInput, setShowTokenInput] = useState(false);
 
   const calculateStreaks = (contributions) => {
     const today = new Date();
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+    
+    const todayStr = today.toISOString().split('T')[0];
+    const yesterdayStr = yesterday.toISOString().split('T')[0];
+    
+    // Create array of last 365 days in chronological order
     const dates = [];
-
-    // Create array of last 365 days
     for (let i = 364; i >= 0; i--) {
       const date = new Date(today);
       date.setDate(date.getDate() - i);
-      dates.push(date.toISOString().split("T")[0]);
+      dates.push(date.toISOString().split('T')[0]);
     }
 
     let currentStreak = 0;
@@ -23,34 +30,52 @@ function App() {
     let tempStreak = 0;
     let totalContributions = 0;
 
-    // Calculate streaks from the contribution data
-    for (let i = dates.length - 1; i >= 0; i--) {
-      const date = dates[i];
-      const hasContribution = contributions[date] && contributions[date] > 0;
+    // Calculate total contributions
+    Object.values(contributions).forEach(count => {
+      totalContributions += count || 0;
+    });
 
-      if (hasContribution) {
-        totalContributions += contributions[date];
+    // Calculate current streak (working backwards from today)
+    let streakActive = true;
+    let checkDate = new Date(today);
+    
+    // Start from today, but if today has no contributions, start from yesterday
+    if (!contributions[todayStr] || contributions[todayStr] === 0) {
+      if (contributions[yesterdayStr] && contributions[yesterdayStr] > 0) {
+        checkDate = yesterday;
+      } else {
+        streakActive = false;
+      }
+    }
+
+    while (streakActive) {
+      const dateStr = checkDate.toISOString().split('T')[0];
+      if (contributions[dateStr] && contributions[dateStr] > 0) {
+        currentStreak++;
+        checkDate.setDate(checkDate.getDate() - 1);
+      } else {
+        streakActive = false;
+      }
+    }
+
+    // Calculate longest streak
+    tempStreak = 0;
+    for (const date of dates) {
+      if (contributions[date] && contributions[date] > 0) {
         tempStreak++;
-        if (
-          i === dates.length - 1 ||
-          (i === dates.length - 2 && !contributions[dates[dates.length - 1]])
-        ) {
-          // Current streak continues if today or yesterday had contributions
-          currentStreak = tempStreak;
-        }
         longestStreak = Math.max(longestStreak, tempStreak);
       } else {
-        if (i < dates.length - 1) {
-          // Only reset current streak if we're not at today and there's a gap
-          if (currentStreak === tempStreak) {
-            currentStreak = 0;
-          }
-        }
         tempStreak = 0;
       }
     }
 
-    return { currentStreak, longestStreak, totalContributions };
+    return { 
+      currentStreak, 
+      longestStreak, 
+      totalContributions,
+      todayContributions: contributions[todayStr] || 0,
+      yesterdayContributions: contributions[yesterdayStr] || 0
+    };
   };
 
   const fetchContributionsGraphQL = async (username) => {
@@ -73,13 +98,18 @@ function App() {
         }
       `;
 
+      const headers = {
+        'Content-Type': 'application/json',
+      };
+
+      // Add authorization header if token is provided
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+
       const response = await fetch('https://api.github.com/graphql', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          // Note: In production, you'd want to use a proper token
-          // For demo purposes, we'll use the public API with limitations
-        },
+        headers,
         body: JSON.stringify({
           query,
           variables: { username }
@@ -232,24 +262,62 @@ function App() {
           GitHub Stats Checker
         </h1>
 
-        <form
-          onSubmit={handleSubmit}
-          className="flex flex-col sm:flex-row gap-4 mb-8"
-        >
-          <input
-            type="text"
-            placeholder="Enter GitHub username"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            className="flex-1 px-4 py-3 border-2 border-gray-200 rounded-xl text-lg focus:outline-none focus:border-blue-500 transition-colors"
-          />
-          <button
-            type="submit"
-            disabled={loading}
-            className="px-8 py-3 bg-gradient-to-r from-blue-500 to-purple-600 text-white font-semibold rounded-xl hover:from-blue-600 hover:to-purple-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 transform hover:scale-105"
-          >
-            {loading ? "Loading..." : "Get Stats"}
-          </button>
+        <form onSubmit={handleSubmit} className="space-y-4 mb-8">
+          <div className="flex flex-col sm:flex-row gap-4">
+            <input
+              type="text"
+              placeholder="Enter GitHub username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              className="flex-1 px-4 py-3 border-2 border-gray-200 rounded-xl text-lg focus:outline-none focus:border-blue-500 transition-colors"
+              required
+            />
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-8 py-3 bg-gradient-to-r from-blue-500 to-purple-600 text-white font-semibold rounded-xl hover:from-blue-600 hover:to-purple-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 transform hover:scale-105"
+            >
+              {loading ? "Loading..." : "Get Stats"}
+            </button>
+          </div>
+          
+          <div className="flex items-center justify-center gap-4">
+            <button
+              type="button"
+              onClick={() => setShowTokenInput(!showTokenInput)}
+              className="text-sm text-blue-600 hover:text-blue-800 underline"
+            >
+              {showTokenInput ? 'Hide' : 'Add'} GitHub Token (for accurate data)
+            </button>
+          </div>
+          
+          {showTokenInput && (
+            <div className="bg-blue-50 p-4 rounded-xl border border-blue-200">
+              <div className="mb-3">
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  GitHub Personal Access Token (optional)
+                </label>
+                <input
+                  type="password"
+                  placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
+                  value={token}
+                  onChange={(e) => setToken(e.target.value)}
+                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg text-sm focus:outline-none focus:border-blue-500 transition-colors"
+                />
+              </div>
+              <p className="text-xs text-gray-600">
+                Adding a token provides more accurate contribution data and higher rate limits. 
+                <a 
+                  href="https://github.com/settings/tokens" 
+                  target="_blank" 
+                  rel="noopener noreferrer"
+                  className="text-blue-600 hover:underline ml-1"
+                >
+                  Create token here
+                </a>
+              </p>
+            </div>
+          )}
         </form>
 
         {error && (
@@ -362,6 +430,14 @@ function App() {
                 </h3>
                 <p className="text-2xl md:text-3xl font-bold text-gray-800">
                   {userStats.totalContributions}
+                </p>
+              </div>
+              <div className="bg-gradient-to-br from-cyan-50 to-cyan-100 p-4 rounded-xl text-center hover:shadow-lg transition-shadow">
+                <h3 className="text-sm font-semibold text-gray-600 uppercase tracking-wide mb-2">
+                  Today
+                </h3>
+                <p className="text-2xl md:text-3xl font-bold text-gray-800">
+                  {userStats.todayContributions || 0}
                 </p>
               </div>
               <div className="bg-gradient-to-br from-indigo-50 to-indigo-100 p-4 rounded-xl text-center hover:shadow-lg transition-shadow">
