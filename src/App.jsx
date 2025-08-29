@@ -5,6 +5,7 @@ function App() {
   const [username, setUsername] = useState("");
   const [token, setToken] = useState("");
   const [userStats, setUserStats] = useState(null);
+  const [contributionData, setContributionData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [showTokenInput, setShowTokenInput] = useState(false);
@@ -241,6 +242,8 @@ function App() {
         topLanguages,
         ...streakData,
       });
+      
+      setContributionData(contributions);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -253,6 +256,108 @@ function App() {
     if (username.trim()) {
       fetchGitHubStats(username.trim());
     }
+  };
+
+  const ContributionHeatmap = ({ contributions }) => {
+    if (!contributions) return null;
+
+    const today = new Date();
+    const oneYearAgo = new Date(today);
+    oneYearAgo.setFullYear(today.getFullYear() - 1);
+
+    // Generate weeks for the heatmap
+    const weeks = [];
+    const startDate = new Date(oneYearAgo);
+    
+    // Adjust to start from Sunday
+    const dayOfWeek = startDate.getDay();
+    startDate.setDate(startDate.getDate() - dayOfWeek);
+
+    let currentWeek = [];
+    let currentDate = new Date(startDate);
+
+    while (currentDate <= today) {
+      const dateStr = currentDate.toISOString().split('T')[0];
+      const contributionCount = contributions[dateStr] || 0;
+      
+      currentWeek.push({
+        date: dateStr,
+        count: contributionCount,
+        day: currentDate.getDay()
+      });
+
+      if (currentWeek.length === 7) {
+        weeks.push(currentWeek);
+        currentWeek = [];
+      }
+
+      currentDate.setDate(currentDate.getDate() + 1);
+    }
+
+    if (currentWeek.length > 0) {
+      weeks.push(currentWeek);
+    }
+
+    const getIntensityClass = (count) => {
+      if (count === 0) return 'bg-gray-100';
+      if (count <= 2) return 'bg-green-200';
+      if (count <= 5) return 'bg-green-300';
+      if (count <= 10) return 'bg-green-400';
+      return 'bg-green-500';
+    };
+
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+    return (
+      <div className="bg-white p-6 rounded-2xl border border-gray-200">
+        <h3 className="text-xl font-bold text-gray-800 mb-4">📅 Contribution Activity</h3>
+        
+        <div className="overflow-x-auto">
+          <div className="flex gap-1 mb-2 text-xs text-gray-500">
+            {months.map((month, index) => (
+              <div key={month} className="w-12 text-center">{month}</div>
+            ))}
+          </div>
+          
+          <div className="flex gap-1">
+            <div className="flex flex-col gap-1 mr-2">
+              {days.map((day, index) => (
+                <div key={day} className={`text-xs text-gray-500 h-3 flex items-center ${index % 2 === 0 ? '' : 'opacity-0'}`}>
+                  {index % 2 === 0 ? day : ''}
+                </div>
+              ))}
+            </div>
+            
+            <div className="flex gap-1">
+              {weeks.map((week, weekIndex) => (
+                <div key={weekIndex} className="flex flex-col gap-1">
+                  {week.map((day, dayIndex) => (
+                    <div
+                      key={`${weekIndex}-${dayIndex}`}
+                      className={`w-3 h-3 rounded-sm ${getIntensityClass(day.count)} hover:ring-2 hover:ring-blue-300 cursor-pointer transition-all`}
+                      title={`${day.date}: ${day.count} contributions`}
+                    />
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+        
+        <div className="flex items-center justify-between mt-4 text-sm text-gray-600">
+          <span>Less</span>
+          <div className="flex gap-1">
+            <div className="w-3 h-3 bg-gray-100 rounded-sm"></div>
+            <div className="w-3 h-3 bg-green-200 rounded-sm"></div>
+            <div className="w-3 h-3 bg-green-300 rounded-sm"></div>
+            <div className="w-3 h-3 bg-green-400 rounded-sm"></div>
+            <div className="w-3 h-3 bg-green-500 rounded-sm"></div>
+          </div>
+          <span>More</span>
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -503,6 +608,11 @@ function App() {
                   </div>
                 </div>
               )}
+            </div>
+
+            {/* Contribution Heatmap */}
+            <div className="mb-6">
+              <ContributionHeatmap contributions={contributionData} />
             </div>
 
             {userStats.topLanguages.length > 0 && (
