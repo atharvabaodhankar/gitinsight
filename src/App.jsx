@@ -6,6 +6,7 @@ function App() {
   const [token, setToken] = useState("");
   const [userStats, setUserStats] = useState(null);
   const [contributionData, setContributionData] = useState(null);
+  const [repositoryData, setRepositoryData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [showTokenInput, setShowTokenInput] = useState(false);
@@ -234,6 +235,36 @@ function App() {
         .sort(([, a], [, b]) => b - a)
         .slice(0, 5);
 
+      // Process repository data for analytics
+      const sortedRepos = reposData
+        .filter(repo => !repo.fork) // Exclude forked repos
+        .sort((a, b) => b.stargazers_count - a.stargazers_count);
+
+      const topRepos = sortedRepos.slice(0, 6);
+      const recentRepos = reposData
+        .sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at))
+        .slice(0, 5);
+
+      // Calculate language statistics with percentages
+      const languageStats = {};
+      let totalRepoCount = 0;
+      
+      reposData.forEach(repo => {
+        if (repo.language) {
+          languageStats[repo.language] = (languageStats[repo.language] || 0) + 1;
+          totalRepoCount++;
+        }
+      });
+
+      const languagePercentages = Object.entries(languageStats)
+        .map(([language, count]) => ({
+          language,
+          count,
+          percentage: ((count / totalRepoCount) * 100).toFixed(1)
+        }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 8);
+
       setUserStats({
         ...userData,
         totalStars,
@@ -244,6 +275,14 @@ function App() {
       });
       
       setContributionData(contributions);
+      setRepositoryData({
+        topRepos,
+        recentRepos,
+        languagePercentages,
+        totalPublicRepos: reposData.filter(repo => !repo.private).length,
+        totalForkedRepos: reposData.filter(repo => repo.fork).length,
+        averageStars: totalStars / reposData.length || 0
+      });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -256,6 +295,150 @@ function App() {
     if (username.trim()) {
       fetchGitHubStats(username.trim());
     }
+  };
+
+  const RepositoryAnalytics = ({ repositoryData }) => {
+    if (!repositoryData) return null;
+
+    const { topRepos, recentRepos, languagePercentages, totalPublicRepos, totalForkedRepos, averageStars } = repositoryData;
+
+    const getLanguageColor = (language) => {
+      const colors = {
+        JavaScript: 'bg-yellow-400',
+        TypeScript: 'bg-blue-500',
+        Python: 'bg-green-500',
+        Java: 'bg-red-500',
+        'C++': 'bg-purple-500',
+        C: 'bg-gray-600',
+        'C#': 'bg-purple-600',
+        PHP: 'bg-indigo-500',
+        Ruby: 'bg-red-600',
+        Go: 'bg-cyan-500',
+        Rust: 'bg-orange-600',
+        Swift: 'bg-orange-500',
+        Kotlin: 'bg-purple-400',
+        HTML: 'bg-orange-400',
+        CSS: 'bg-blue-400',
+        Shell: 'bg-gray-500',
+        Vue: 'bg-green-400',
+        React: 'bg-blue-400'
+      };
+      return colors[language] || 'bg-gray-400';
+    };
+
+    return (
+      <div className="space-y-6">
+        {/* Repository Overview */}
+        <div className="bg-white p-6 rounded-2xl border border-gray-200">
+          <h3 className="text-xl font-bold text-gray-800 mb-4">📊 Repository Analytics</h3>
+          
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+            <div className="text-center p-4 bg-blue-50 rounded-xl">
+              <div className="text-2xl font-bold text-blue-600">{totalPublicRepos}</div>
+              <div className="text-sm text-gray-600">Public Repos</div>
+            </div>
+            <div className="text-center p-4 bg-green-50 rounded-xl">
+              <div className="text-2xl font-bold text-green-600">{totalForkedRepos}</div>
+              <div className="text-sm text-gray-600">Forked Repos</div>
+            </div>
+            <div className="text-center p-4 bg-yellow-50 rounded-xl">
+              <div className="text-2xl font-bold text-yellow-600">{averageStars.toFixed(1)}</div>
+              <div className="text-sm text-gray-600">Avg Stars</div>
+            </div>
+            <div className="text-center p-4 bg-purple-50 rounded-xl">
+              <div className="text-2xl font-bold text-purple-600">{languagePercentages.length}</div>
+              <div className="text-sm text-gray-600">Languages</div>
+            </div>
+          </div>
+
+          {/* Language Distribution */}
+          <div className="mb-6">
+            <h4 className="text-lg font-semibold text-gray-800 mb-3">Language Distribution</h4>
+            <div className="space-y-2">
+              {languagePercentages.map(({ language, count, percentage }) => (
+                <div key={language} className="flex items-center gap-3">
+                  <div className={`w-4 h-4 rounded-full ${getLanguageColor(language)}`}></div>
+                  <div className="flex-1 flex justify-between items-center">
+                    <span className="font-medium text-gray-700">{language}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm text-gray-600">{count} repos</span>
+                      <span className="text-sm font-semibold text-gray-800">{percentage}%</span>
+                    </div>
+                  </div>
+                  <div className="w-20 bg-gray-200 rounded-full h-2">
+                    <div 
+                      className={`h-2 rounded-full ${getLanguageColor(language)}`}
+                      style={{ width: `${percentage}%` }}
+                    ></div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Top Repositories */}
+        <div className="bg-white p-6 rounded-2xl border border-gray-200">
+          <h4 className="text-lg font-semibold text-gray-800 mb-4">⭐ Most Starred Repositories</h4>
+          <div className="grid gap-4">
+            {topRepos.map((repo) => (
+              <div key={repo.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-xl hover:bg-gray-100 transition-colors">
+                <div className="flex-1">
+                  <div className="flex items-center gap-2 mb-1">
+                    <a 
+                      href={repo.html_url} 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="font-semibold text-blue-600 hover:text-blue-800 hover:underline"
+                    >
+                      {repo.name}
+                    </a>
+                    {repo.language && (
+                      <span className="px-2 py-1 text-xs bg-gray-200 text-gray-700 rounded-full">
+                        {repo.language}
+                      </span>
+                    )}
+                  </div>
+                  {repo.description && (
+                    <p className="text-sm text-gray-600 mb-2">{repo.description}</p>
+                  )}
+                  <div className="flex items-center gap-4 text-xs text-gray-500">
+                    <span>⭐ {repo.stargazers_count}</span>
+                    <span>🍴 {repo.forks_count}</span>
+                    <span>Updated {new Date(repo.updated_at).toLocaleDateString()}</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Recent Activity */}
+        <div className="bg-white p-6 rounded-2xl border border-gray-200">
+          <h4 className="text-lg font-semibold text-gray-800 mb-4">🕒 Recently Updated</h4>
+          <div className="space-y-3">
+            {recentRepos.map((repo) => (
+              <div key={repo.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                <div className="flex items-center gap-3">
+                  <div className={`w-3 h-3 rounded-full ${getLanguageColor(repo.language)}`}></div>
+                  <a 
+                    href={repo.html_url} 
+                    target="_blank" 
+                    rel="noopener noreferrer"
+                    className="font-medium text-gray-800 hover:text-blue-600"
+                  >
+                    {repo.name}
+                  </a>
+                </div>
+                <div className="text-sm text-gray-500">
+                  {new Date(repo.updated_at).toLocaleDateString()}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
   };
 
   const ContributionHeatmap = ({ contributions }) => {
@@ -315,7 +498,7 @@ function App() {
         
         <div className="overflow-x-auto">
           <div className="flex gap-1 mb-2 text-xs text-gray-500">
-            {months.map((month, index) => (
+            {months.map((month) => (
               <div key={month} className="w-12 text-center">{month}</div>
             ))}
           </div>
@@ -613,6 +796,11 @@ function App() {
             {/* Contribution Heatmap */}
             <div className="mb-6">
               <ContributionHeatmap contributions={contributionData} />
+            </div>
+
+            {/* Repository Analytics */}
+            <div className="mb-6">
+              <RepositoryAnalytics repositoryData={repositoryData} />
             </div>
 
             {userStats.topLanguages.length > 0 && (
