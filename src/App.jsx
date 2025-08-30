@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import "./App.css";
 
 function App() {
@@ -10,6 +10,23 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [showTokenInput, setShowTokenInput] = useState(false);
+  const [darkMode, setDarkMode] = useState(() => {
+    const saved = localStorage.getItem('github-stats-dark-mode');
+    return saved ? JSON.parse(saved) : false;
+  });
+
+  useEffect(() => {
+    localStorage.setItem('github-stats-dark-mode', JSON.stringify(darkMode));
+    if (darkMode) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  }, [darkMode]);
+
+  const toggleDarkMode = () => {
+    setDarkMode(!darkMode);
+  };
 
   const calculateStreaks = (contributions) => {
     const today = new Date();
@@ -544,9 +561,40 @@ function App() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-500 via-purple-500 to-indigo-600 p-4 md:p-8">
-      <div className="max-w-4xl mx-auto bg-white rounded-3xl shadow-2xl p-6 md:p-8">
-        <h1 className="text-4xl md:text-5xl font-bold text-center text-gray-800 mb-8">
+    <div className={`min-h-screen transition-colors duration-300 p-4 md:p-8 ${
+      darkMode 
+        ? 'bg-gradient-to-br from-gray-900 via-gray-800 to-black' 
+        : 'bg-gradient-to-br from-blue-500 via-purple-500 to-indigo-600'
+    }`}>
+      <div className={`max-w-4xl mx-auto rounded-3xl shadow-2xl p-6 md:p-8 transition-colors duration-300 ${
+        darkMode ? 'bg-gray-800 border border-gray-700' : 'bg-white'
+      }`}>
+        {/* Theme Toggle Button */}
+        <div className="flex justify-end mb-4">
+          <button
+            onClick={toggleDarkMode}
+            className={`p-3 rounded-full transition-all duration-300 hover:scale-110 ${
+              darkMode 
+                ? 'bg-yellow-400 text-gray-900 hover:bg-yellow-300' 
+                : 'bg-gray-800 text-yellow-400 hover:bg-gray-700'
+            }`}
+            title={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+          >
+            {darkMode ? (
+              <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 20 20">
+                <path fillRule="evenodd" d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z" clipRule="evenodd" />
+              </svg>
+            ) : (
+              <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 20 20">
+                <path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z" />
+              </svg>
+            )}
+          </button>
+        </div>
+
+        <h1 className={`text-4xl md:text-5xl font-bold text-center mb-8 transition-colors duration-300 ${
+          darkMode ? 'text-white' : 'text-gray-800'
+        }`}>
           GitHub Stats Checker
         </h1>
 
@@ -557,7 +605,11 @@ function App() {
               placeholder="Enter GitHub username"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              className="flex-1 px-4 py-3 border-2 border-gray-200 rounded-xl text-lg focus:outline-none focus:border-blue-500 transition-colors"
+              className={`flex-1 px-4 py-3 border-2 rounded-xl text-lg focus:outline-none transition-colors ${
+                darkMode 
+                  ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400 focus:border-blue-400' 
+                  : 'bg-white border-gray-200 text-gray-900 placeholder-gray-500 focus:border-blue-500'
+              }`}
               required
             />
             <button
@@ -573,16 +625,26 @@ function App() {
             <button
               type="button"
               onClick={() => setShowTokenInput(!showTokenInput)}
-              className="text-sm text-blue-600 hover:text-blue-800 underline"
+              className={`text-sm underline transition-colors ${
+                darkMode 
+                  ? 'text-blue-400 hover:text-blue-300' 
+                  : 'text-blue-600 hover:text-blue-800'
+              }`}
             >
               {showTokenInput ? 'Hide' : 'Add'} GitHub Token (for accurate data)
             </button>
           </div>
           
           {showTokenInput && (
-            <div className="bg-blue-50 p-4 rounded-xl border border-blue-200">
+            <div className={`p-4 rounded-xl border transition-colors ${
+              darkMode 
+                ? 'bg-gray-700 border-gray-600' 
+                : 'bg-blue-50 border-blue-200'
+            }`}>
               <div className="mb-3">
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label className={`block text-sm font-medium mb-2 transition-colors ${
+                  darkMode ? 'text-gray-300' : 'text-gray-700'
+                }`}>
                   GitHub Personal Access Token (optional)
                 </label>
                 <input
@@ -590,16 +652,24 @@ function App() {
                   placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
                   value={token}
                   onChange={(e) => setToken(e.target.value)}
-                  className="w-full px-4 py-2 border-2 border-gray-200 rounded-lg text-sm focus:outline-none focus:border-blue-500 transition-colors"
+                  className={`w-full px-4 py-2 border-2 rounded-lg text-sm focus:outline-none transition-colors ${
+                    darkMode 
+                      ? 'bg-gray-600 border-gray-500 text-white placeholder-gray-400 focus:border-blue-400' 
+                      : 'bg-white border-gray-200 text-gray-900 placeholder-gray-500 focus:border-blue-500'
+                  }`}
                 />
               </div>
-              <p className="text-xs text-gray-600">
+              <p className={`text-xs transition-colors ${
+                darkMode ? 'text-gray-400' : 'text-gray-600'
+              }`}>
                 Adding a token provides more accurate contribution data and higher rate limits. 
                 <a 
                   href="https://github.com/settings/tokens" 
                   target="_blank" 
                   rel="noopener noreferrer"
-                  className="text-blue-600 hover:underline ml-1"
+                  className={`ml-1 hover:underline transition-colors ${
+                    darkMode ? 'text-blue-400' : 'text-blue-600'
+                  }`}
                 >
                   Create token here
                 </a>
@@ -609,38 +679,56 @@ function App() {
         </form>
 
         {error && (
-          <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl mb-6 text-center">
+          <div className={`border px-4 py-3 rounded-xl mb-6 text-center transition-colors ${
+            darkMode 
+              ? 'bg-red-900 border-red-700 text-red-300' 
+              : 'bg-red-50 border-red-200 text-red-700'
+          }`}>
             Error: {error}
           </div>
         )}
 
         {userStats && (
           <div className="animate-fade-in">
-            <div className="flex flex-col md:flex-row items-center gap-6 mb-8 p-6 bg-gray-50 rounded-2xl">
+            <div className={`flex flex-col md:flex-row items-center gap-6 mb-8 p-6 rounded-2xl transition-colors ${
+              darkMode ? 'bg-gray-700' : 'bg-gray-50'
+            }`}>
               <img
                 src={userStats.avatar_url}
                 alt={userStats.login}
                 className="w-24 h-24 md:w-32 md:h-32 rounded-full border-4 border-blue-500 shadow-lg"
               />
               <div className="text-center md:text-left">
-                <h2 className="text-2xl md:text-3xl font-bold text-gray-800 mb-2">
+                <h2 className={`text-2xl md:text-3xl font-bold mb-2 transition-colors ${
+                  darkMode ? 'text-white' : 'text-gray-800'
+                }`}>
                   {userStats.name || userStats.login}
                 </h2>
-                <p className="text-gray-600 text-lg mb-2">@{userStats.login}</p>
+                <p className={`text-lg mb-2 transition-colors ${
+                  darkMode ? 'text-gray-300' : 'text-gray-600'
+                }`}>@{userStats.login}</p>
                 {userStats.bio && (
-                  <p className="text-gray-700 italic mb-2">{userStats.bio}</p>
+                  <p className={`italic mb-2 transition-colors ${
+                    darkMode ? 'text-gray-300' : 'text-gray-700'
+                  }`}>{userStats.bio}</p>
                 )}
                 {userStats.location && (
-                  <p className="text-gray-600 mb-1">📍 {userStats.location}</p>
+                  <p className={`mb-1 transition-colors ${
+                    darkMode ? 'text-gray-300' : 'text-gray-600'
+                  }`}>📍 {userStats.location}</p>
                 )}
                 {userStats.blog && (
-                  <p className="text-gray-600">
+                  <p className={`transition-colors ${
+                    darkMode ? 'text-gray-300' : 'text-gray-600'
+                  }`}>
                     🔗{" "}
                     <a
                       href={userStats.blog}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-blue-500 hover:text-blue-700 hover:underline"
+                      className={`hover:underline transition-colors ${
+                        darkMode ? 'text-blue-400 hover:text-blue-300' : 'text-blue-500 hover:text-blue-700'
+                      }`}
                     >
                       {userStats.blog}
                     </a>
