@@ -40,7 +40,7 @@ GitInsight is a modern, beautiful web application that provides comprehensive Gi
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/yourusername/gitinsight.git
+   git clone https://github.com/atharvabaodhankar/gitinsight.git
    cd gitinsight
    ```
 
@@ -116,4 +116,4 @@ This project is licensed under the MIT License.
 
 ---
 
-**Made with ❤️ by the GitInsight team**
+**Made with ❤️ by Atharva**
